@@ -1,5 +1,6 @@
+#[macro_use]
 mod utilities;
 
 fn main() {
-    println!("Hello, world!");
+    exit_on_error!();
 }
