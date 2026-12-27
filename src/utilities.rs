@@ -1,7 +1,8 @@
 use gl::{
-    INVALID_ENUM, INVALID_FRAMEBUFFER_OPERATION, INVALID_OPERATION, INVALID_VALUE, NO_ERROR,
-    OUT_OF_MEMORY, SHADING_LANGUAGE_VERSION, STACK_OVERFLOW, STACK_UNDERFLOW, VERSION,
-    types::GLenum,
+    COMPILE_STATUS, INFO_LOG_LENGTH, INVALID_ENUM, INVALID_FRAMEBUFFER_OPERATION,
+    INVALID_OPERATION, INVALID_VALUE, LINK_STATUS, NO_ERROR, OUT_OF_MEMORY,
+    SHADING_LANGUAGE_VERSION, STACK_OVERFLOW, STACK_UNDERFLOW, VERSION,
+    types::{GLchar, GLenum, GLint, GLsizei, GLuint},
 };
 use std::ffi::CStr;
 
@@ -18,7 +19,7 @@ macro_rules! function_name {
 
 macro_rules! exit_on_error {
     () => {
-        panic!("Error: {}", function_name!());
+        panic!("Error: {}", function_name!())
     };
 }
 
@@ -66,4 +67,101 @@ pub fn print_gl_version() {
         gl_string(VERSION),
         gl_string(SHADING_LANGUAGE_VERSION)
     );
+}
+
+fn compile_shader_strings(shader_type: GLenum, filenames: &[&str], src_lines: &[String]) -> GLuint {
+    let lengths: Vec<GLint> = src_lines.iter().map(|s| s.len() as GLint).collect();
+    let src_lines: Vec<*const GLchar> = src_lines.iter().map(|s| s.as_ptr().cast()).collect();
+
+    let shader_id = unsafe { gl::CreateShader(shader_type) };
+    if shader_id != 0 {
+        let mut success = 0;
+        unsafe {
+            gl::ShaderSource(
+                shader_id,
+                src_lines.len() as GLsizei,
+                src_lines.as_ptr(),
+                lengths.as_ptr(),
+            );
+            gl::CompileShader(shader_id);
+            gl::GetShaderiv(shader_id, COMPILE_STATUS, &mut success);
+        }
+
+        if success == 0 {
+            eprintln!("shader: {}", filenames.join(", "));
+
+            let mut logsize = 0;
+            unsafe { gl::GetShaderiv(shader_id, INFO_LOG_LENGTH, &mut logsize) };
+            if logsize > 1 {
+                let mut log = vec![0u8; logsize as usize];
+                unsafe {
+                    gl::GetShaderInfoLog(shader_id, logsize, &mut logsize, log.as_mut_ptr().cast())
+                };
+                log.truncate(logsize as usize);
+                eprintln!("{}", String::from_utf8_lossy(&log));
+            }
+
+            unsafe { gl::DeleteShader(shader_id) };
+            return 0;
+        }
+    }
+
+    exit_if_error!();
+    shader_id
+}
+
+fn compile_shader_files(shader_type: GLenum, filenames: &[&str]) -> GLuint {
+    let mut src_lines = Vec::new();
+
+    for filename in filenames {
+        match std::fs::read_to_string(filename) {
+            Ok(src) => src_lines.push(src),
+            Err(e) => {
+                eprintln!("could not read {filename}: {e}");
+                return 0;
+            }
+        }
+    }
+
+    compile_shader_strings(shader_type, filenames, &src_lines)
+}
+
+fn link_shader_program(shaders: &[GLuint], name: &str) -> GLuint {
+    let program_id = unsafe { gl::CreateProgram() };
+    if program_id != 0 {
+        let mut success = 0;
+        unsafe {
+            for shader in shaders {
+                gl::AttachShader(program_id, *shader);
+            }
+            gl::LinkProgram(program_id);
+            gl::GetProgramiv(program_id, LINK_STATUS, &mut success);
+        }
+
+        if success == 0 {
+            eprintln!("shader program: {name}");
+
+            let mut logsize = 0;
+            unsafe { gl::GetProgramiv(program_id, INFO_LOG_LENGTH, &mut logsize) };
+            if logsize > 1 {
+                let mut log = vec![0u8; logsize as usize];
+                unsafe {
+                    gl::GetProgramInfoLog(
+                        program_id,
+                        logsize,
+                        &mut logsize,
+                        log.as_mut_ptr().cast(),
+                    )
+                };
+                log.truncate(logsize as usize);
+                eprintln!("{}", String::from_utf8_lossy(&log));
+            }
+
+            unsafe { gl::DeleteProgram(program_id) };
+            return 0;
+        }
+    }
+
+    exit_if_error!();
+    program_id
 }
