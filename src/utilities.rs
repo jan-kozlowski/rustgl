@@ -21,6 +21,9 @@ macro_rules! exit_on_error {
     () => {
         panic!("Error: {}", function_name!())
     };
+    ($msg:expr) => {
+        panic!("Error: {}", $msg)
+    };
 }
 
 macro_rules! exit_if_error {
