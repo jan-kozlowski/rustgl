@@ -119,6 +119,10 @@ pub struct M4 {
 }
 
 impl M4 {
+    pub fn as_ptr(&self) -> *const [f32; 4] {
+        self.data.as_ptr()
+    }
+
     pub fn identity() -> Self {
         Self {
             data: [

@@ -1,10 +1,10 @@
 use gl::{
     COMPILE_STATUS, INFO_LOG_LENGTH, INVALID_ENUM, INVALID_FRAMEBUFFER_OPERATION,
-    INVALID_OPERATION, INVALID_VALUE, LINK_STATUS, MAJOR_VERSION, MINOR_VERSION, NO_ERROR,
-    OUT_OF_MEMORY, SHADING_LANGUAGE_VERSION, STACK_OVERFLOW, STACK_UNDERFLOW, VERSION,
+    INVALID_OPERATION, INVALID_VALUE, LINK_STATUS, MAJOR_VERSION, MINOR_VERSION, OUT_OF_MEMORY,
+    SHADING_LANGUAGE_VERSION, STACK_OVERFLOW, STACK_UNDERFLOW, VERSION,
     types::{GLchar, GLenum, GLint, GLsizei, GLuint},
 };
-use glfw::{Window};
+use glfw::Window;
 use std::ffi::CStr;
 
 macro_rules! function_name {
@@ -30,18 +30,18 @@ macro_rules! exit_on_error {
 macro_rules! exit_if_error {
     () => {
         let error = unsafe { gl::GetError() };
-        if error != NO_ERROR {
+        if error != gl::NO_ERROR {
             panic!(
                 "Error {} ({}): {}",
                 error,
-                get_gl_error_string(error),
+                $crate::utilities::get_gl_error_string(error),
                 function_name!()
             );
         }
     };
 }
 
-fn get_gl_error_string(error: GLenum) -> &'static str {
+pub fn get_gl_error_string(error: GLenum) -> &'static str {
     match error {
         INVALID_ENUM => "Invalid enum",
         INVALID_VALUE => "Invalid value",

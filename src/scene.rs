@@ -1,30 +1,27 @@
 use crate::{
-    math,
-    utilities::{self, compile_shader_files, link_shader_program},
+    math::{M4, V3},
+    utilities::{compile_shader_files, link_shader_program},
 };
 use gl::{
-    FRAGMENT_SHADER, UNIFORM_BLOCK_DATA_SIZE, UNIFORM_BUFFER, VERTEX_SHADER,
-    types::{GLint, GLuint},
+    ARRAY_BUFFER, DYNAMIC_DRAW, ELEMENT_ARRAY_BUFFER, FALSE, FLOAT, FRAGMENT_SHADER, STATIC_DRAW,
+    TRUE, UNIFORM_BLOCK_DATA_SIZE, UNIFORM_BUFFER, UNIFORM_OFFSET, UNSIGNED_BYTE, VERTEX_SHADER,
+    types::{GLchar, GLfloat, GLint, GLsizei, GLsizeiptr, GLubyte, GLuint},
 };
-use glfw::Key::PageUp;
 
+#[derive(Default)]
 pub struct Scene {
     program_id: GLuint,
     trbi: GLuint,
     trbuf: GLuint,
     trbsize: GLint,
-    trbof: GLint,
+    trbofs: [GLint; 3],
+    icos_vao: GLuint,
+    icos_vbo: [GLuint; 3],
 }
 
 impl Scene {
     pub fn init_my_world(width: i32, height: i32) -> Self {
-        let mut scene = Self {
-            program_id: 0,
-            trbi: 0,
-            trbuf: 0,
-            trbsize: 0,
-            trbof: 0,
-        };
+        let mut scene = Self::default();
 
         scene.load_my_shaders();
         scene.init_model_matrix();
@@ -37,24 +34,133 @@ impl Scene {
 
     pub fn resize_my_world(&mut self, width: i32, height: i32) {}
 
-    fn construct_icosahedron_vao(&mut self) {}
+    fn construct_icosahedron_vao(&mut self) {
+        let a = ((5. - 5_f32.sqrt()) / 10.).sqrt();
+        let b = ((5. + 5_f32.sqrt()) / 10.).sqrt();
 
-    fn init_view_matrix(&mut self) {}
+        let vertpos: [[GLfloat; 3]; 12] = [
+            [-a, 0.0, -b],
+            [a, 0.0, -b],
+            [0.0, -b, -a],
+            [-b, -a, 0.0],
+            [-b, a, 0.0],
+            [0.0, b, -a],
+            [a, 0.0, b],
+            [-a, 0.0, b],
+            [0.0, -b, a],
+            [b, -a, 0.0],
+            [b, a, 0.0],
+            [0.0, b, a],
+        ];
+        let vertcol: [[GLubyte; 3]; 12] = [
+            [255, 0, 0],
+            [255, 127, 0],
+            [255, 255, 0],
+            [127, 255, 0],
+            [0, 255, 0],
+            [0, 255, 127],
+            [0, 255, 255],
+            [0, 127, 255],
+            [0, 0, 255],
+            [127, 0, 255],
+            [255, 0, 255],
+            [255, 0, 127],
+        ];
+        let vertind: [GLubyte; 62] = [
+            0, 1, 2, 0, 3, 4, 0, 5, 1, 9, 2, 8, 3, 7, 4, 11, 5, 10, 9, 6, 8, 7, 6, 11, 7, 1, 10, 6,
+            2, 3, 4, 5, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 1, 6, 7, 8, 9, 10, 11, 7, 1, 9, 2, 8, 3, 7,
+            4, 11, 5, 10, 1, 9,
+        ];
+
+        unsafe {
+            gl::GenVertexArrays(1, &mut self.icos_vao);
+            gl::BindVertexArray(self.icos_vao);
+            gl::GenBuffers(self.icos_vbo.len() as GLsizei, self.icos_vbo.as_mut_ptr());
+
+            gl::BindBuffer(ARRAY_BUFFER, self.icos_vbo[0]);
+            gl::BufferData(
+                ARRAY_BUFFER,
+                size_of_val(&vertpos) as GLsizeiptr,
+                vertpos.as_ptr().cast(),
+                STATIC_DRAW,
+            );
+            gl::EnableVertexAttribArray(0);
+            gl::VertexAttribPointer(
+                0,
+                3,
+                FLOAT,
+                FALSE,
+                3 * size_of::<GLfloat>() as GLsizei,
+                std::ptr::null(),
+            );
+
+            gl::BindBuffer(ARRAY_BUFFER, self.icos_vbo[1]);
+            gl::BufferData(
+                ARRAY_BUFFER,
+                size_of_val(&vertcol) as GLsizeiptr,
+                vertcol.as_ptr().cast(),
+                STATIC_DRAW,
+            );
+            gl::EnableVertexAttribArray(1);
+            gl::VertexAttribPointer(
+                1,
+                3,
+                UNSIGNED_BYTE,
+                TRUE,
+                3 * size_of::<GLubyte>() as GLsizei,
+                std::ptr::null(),
+            );
+
+            gl::BindBuffer(ELEMENT_ARRAY_BUFFER, self.icos_vbo[2]);
+            gl::BufferData(
+                ELEMENT_ARRAY_BUFFER,
+                size_of_val(&vertind) as GLsizeiptr,
+                vertind.as_ptr().cast(),
+                STATIC_DRAW,
+            );
+
+            gl::BindVertexArray(0);
+        }
+        exit_if_error!();
+    }
+
+    fn init_view_matrix(&mut self) {
+        let m = M4::identity();
+
+        unsafe {
+            gl::BindBuffer(UNIFORM_BUFFER, self.trbuf);
+            gl::BufferSubData(
+                UNIFORM_BUFFER,
+                self.trbofs[0] as isize,
+                size_of_val(&m) as isize,
+                m.as_ptr().cast(),
+            );
+        }
+        exit_if_error!();
+    }
 
     fn init_model_matrix(&mut self) {
-        let m = math::M4::identity();
-        // unsafe {
-        //     gl::BindBuffer(UNIFORM_BUFFER, buffer);
-        // }
+        let m = M4::translate(V3::new(0., 0., -10.));
+
+        unsafe {
+            gl::BindBuffer(UNIFORM_BUFFER, self.trbuf);
+            gl::BufferSubData(
+                UNIFORM_BUFFER,
+                self.trbofs[1] as isize,
+                size_of_val(&m) as isize,
+                m.as_ptr().cast(),
+            );
+        }
+        exit_if_error!();
     }
 
     fn load_my_shaders(&mut self) {
-        let filenames = ["app1.vert.glsl", "app1.frag.glsl"];
-        let utb_names = [
-            "TransBlock",
-            "TransBlock.model",
-            "TransBlock.view",
-            "TransBlock.projection",
+        let filenames = ["src/shaders/app1.vert.glsl", "src/shaders/app1.frag.glsl"];
+        let utb_names: [*const GLchar; 4] = [
+            c"TransBlock".as_ptr(),
+            c"TransBlock.model".as_ptr(),
+            c"TransBlock.view".as_ptr(),
+            c"TransBlock.projection".as_ptr(),
         ];
         let shaders = [
             compile_shader_files(VERTEX_SHADER, &[filenames[0]]),
@@ -63,14 +169,41 @@ impl Scene {
         self.program_id = link_shader_program(&shaders, None);
 
         unsafe {
-            self.trbi = gl::GetUniformBlockIndex(self.program_id, utb_names[0].as_ptr().cast());
+            self.trbi = gl::GetUniformBlockIndex(self.program_id, utb_names[0]);
             gl::GetActiveUniformBlockiv(
                 self.program_id,
                 self.trbi,
                 UNIFORM_BLOCK_DATA_SIZE,
                 &mut self.trbsize,
             );
+            let mut indices = [0 as GLuint; 3];
+            gl::GetUniformIndices(
+                self.program_id,
+                indices.len() as GLsizei,
+                utb_names[1..].as_ptr(),
+                indices.as_mut_ptr(),
+            );
+            gl::GetActiveUniformsiv(
+                self.program_id,
+                indices.len() as GLsizei,
+                indices.as_ptr(),
+                UNIFORM_OFFSET,
+                self.trbofs.as_mut_ptr(),
+            );
+            gl::UniformBlockBinding(self.program_id, self.trbi, 0);
+            gl::GenBuffers(1, &mut self.trbuf);
+            gl::BindBufferBase(UNIFORM_BUFFER, 0, self.trbuf);
+            gl::BufferData(
+                UNIFORM_BUFFER,
+                self.trbsize as isize,
+                std::ptr::null(),
+                DYNAMIC_DRAW,
+            );
+            for shader in shaders {
+                gl::DeleteShader(shader);
+            }
         }
+        exit_if_error!();
     }
 
     fn redraw_my_world(&self) {}
