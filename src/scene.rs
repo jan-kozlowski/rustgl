@@ -32,7 +32,26 @@ impl Scene {
         scene
     }
 
-    pub fn resize_my_world(&mut self, width: i32, height: i32) {}
+    pub fn resize_my_world(&mut self, width: i32, height: i32) {
+        let alpha = (0.1_f32).asin();
+        let near = 5.;
+        let far = 15.;
+        let t = near * alpha.tan();
+        let left_right = t * width as f32 / height as f32;
+        let m = M4::frustum();
+
+        unsafe {
+            gl::Viewport(0, 0, width, height);
+            gl::BindBuffer(UNIFORM_BUFFER, self.trbuf);
+            gl::BufferSubData(
+                UNIFORM_BUFFER,
+                self.trbofs[2] as GLsizeiptr,
+                size_of_val(&m) as GLsizeiptr,
+                m.as_ptr().cast(),
+            );
+        }
+        exit_if_error!();
+    }
 
     fn construct_icosahedron_vao(&mut self) {
         let a = ((5. - 5_f32.sqrt()) / 10.).sqrt();
