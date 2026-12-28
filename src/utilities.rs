@@ -1,9 +1,10 @@
 use gl::{
     COMPILE_STATUS, INFO_LOG_LENGTH, INVALID_ENUM, INVALID_FRAMEBUFFER_OPERATION,
-    INVALID_OPERATION, INVALID_VALUE, LINK_STATUS, NO_ERROR, OUT_OF_MEMORY,
-    SHADING_LANGUAGE_VERSION, STACK_OVERFLOW, STACK_UNDERFLOW, VERSION,
+    INVALID_OPERATION, INVALID_VALUE, LINK_STATUS, MAJOR_VERSION, MINOR_VERSION, NO_ERROR,
+    OUT_OF_MEMORY, SHADING_LANGUAGE_VERSION, STACK_OVERFLOW, STACK_UNDERFLOW, VERSION,
     types::{GLchar, GLenum, GLint, GLsizei, GLuint},
 };
+use glfw::{Window};
 use std::ffi::CStr;
 
 macro_rules! function_name {
@@ -21,8 +22,8 @@ macro_rules! exit_on_error {
     () => {
         panic!("Error: {}", function_name!())
     };
-    ($msg:expr) => {
-        panic!("Error: {}", $msg)
+    ($($arg:tt)+) => {
+        panic!("Error: {}", format_args!($($arg)+))
     };
 }
 
@@ -113,7 +114,7 @@ fn compile_shader_strings(shader_type: GLenum, filenames: &[&str], src_lines: &[
     shader_id
 }
 
-fn compile_shader_files(shader_type: GLenum, filenames: &[&str]) -> GLuint {
+pub fn compile_shader_files(shader_type: GLenum, filenames: &[&str]) -> GLuint {
     let mut src_lines = Vec::new();
 
     for filename in filenames {
@@ -129,7 +130,7 @@ fn compile_shader_files(shader_type: GLenum, filenames: &[&str]) -> GLuint {
     compile_shader_strings(shader_type, filenames, &src_lines)
 }
 
-fn link_shader_program(shaders: &[GLuint], name: &str) -> GLuint {
+pub fn link_shader_program(shaders: &[GLuint], name: Option<&str>) -> GLuint {
     let program_id = unsafe { gl::CreateProgram() };
     if program_id != 0 {
         let mut success = 0;
@@ -142,7 +143,9 @@ fn link_shader_program(shaders: &[GLuint], name: &str) -> GLuint {
         }
 
         if success == 0 {
-            eprintln!("shader program: {name}");
+            if let Some(name) = name {
+                eprintln!("shader program: {name}");
+            }
 
             let mut logsize = 0;
             unsafe { gl::GetProgramiv(program_id, INFO_LOG_LENGTH, &mut logsize) };
@@ -167,4 +170,29 @@ fn link_shader_program(shaders: &[GLuint], name: &str) -> GLuint {
 
     exit_if_error!();
     program_id
+}
+
+pub fn get_gl_proc_addresses(window: &mut Window, major: GLint, minor: GLint) {
+    gl::load_with(|s| {
+        window
+            .get_proc_address(s)
+            .map_or(std::ptr::null(), |p| p as *const _)
+    });
+    let (mut ma, mut mi) = (0, 0);
+    unsafe {
+        (
+            gl::GetIntegerv(MAJOR_VERSION, &mut ma),
+            gl::GetIntegerv(MINOR_VERSION, &mut mi),
+        )
+    };
+
+    if ma < major || (ma == major && mi < minor) {
+        exit_on_error!(
+            "requested OpenGL version {}.{} not supported, only {}.{} available",
+            major,
+            minor,
+            ma,
+            mi
+        )
+    }
 }
