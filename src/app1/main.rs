@@ -1,9 +1,9 @@
 use crate::scene::Scene;
-use rustgl::{exit_on_error, utilities::get_gl_proc_addresses};
 use glfw::{
     Action, Context, Error, Glfw, GlfwReceiver, Key, Modifiers, MouseButton, PWindow, Scancode,
     WindowEvent,
 };
+use rustgl::{exit_on_error, utilities::get_gl_proc_addresses};
 
 mod scene;
 
@@ -30,11 +30,12 @@ impl App {
             exit_on_error!("failed to create window")
         };
         window.make_current();
-        get_gl_proc_addresses(&mut window, 4, 2);
+        get_gl_proc_addresses(&mut window, 4, 6);
 
         window.set_framebuffer_size_polling(true);
         window.set_refresh_polling(true);
         window.set_key_polling(true);
+        window.set_char_polling(true);
         window.set_char_mods_polling(true);
         window.set_mouse_button_polling(true);
         window.set_cursor_pos_polling(true);
@@ -86,6 +87,7 @@ impl App {
 
     fn redraw(&mut self) {
         self.redraw = false;
+        self.scene.redraw_my_world();
         self.window.swap_buffers();
     }
 
@@ -104,7 +106,24 @@ impl App {
         self.redraw = true;
     }
 
-    fn char(&mut self, charcode: char) {}
+    fn char(&mut self, charcode: char) {
+        if self.process_char_command(charcode) {
+            self.redraw = true;
+        }
+    }
+
+    fn process_char_command(&mut self, charcode: char) -> bool {
+        let oldopt = self.scene.opt;
+
+        match charcode.to_ascii_uppercase() {
+            'W' => self.scene.opt = scene::DrawOption::Vertex,
+            'K' => self.scene.opt = scene::DrawOption::Edge,
+            'S' => self.scene.opt = scene::DrawOption::Face,
+            _ => {}
+        }
+
+        oldopt != self.scene.opt
+    }
 
     fn mouse(&mut self, button: MouseButton, action: Action, mods: Modifiers) {}
 
@@ -112,8 +131,6 @@ impl App {
 
     fn cleanup(&mut self) {
         self.scene.delete_my_world();
-        // self.window.delete();
-        // glfwTerminate();
     }
 }
 

@@ -5,7 +5,7 @@ layout(location = 1) in vec3 in_color;
 
 out vec3 color;
 
-uniform TransBlock {
+layout(row_major) uniform TransBlock {
     mat4 model;
     mat4 view;
     mat4 projection;

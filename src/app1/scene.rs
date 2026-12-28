@@ -11,8 +11,8 @@ use rustgl::{
     utilities::{compile_shader_files, link_shader_program},
 };
 
-#[derive(Default)]
-enum DrawOption {
+#[derive(Default, PartialEq, Clone, Copy)]
+pub enum DrawOption {
     Vertex,
     Edge,
     #[default]
@@ -28,7 +28,7 @@ pub struct Scene {
     trbofs: [GLint; 3],
     icos_vao: GLuint,
     icos_vbo: [GLuint; 3],
-    opt: DrawOption,
+    pub opt: DrawOption,
 }
 
 impl Scene {
@@ -155,7 +155,7 @@ impl Scene {
         exit_if_error!();
     }
 
-    fn init_view_matrix(&mut self) {
+    fn init_model_matrix(&mut self) {
         let m = M4::identity();
 
         unsafe {
@@ -170,7 +170,7 @@ impl Scene {
         exit_if_error!();
     }
 
-    fn init_model_matrix(&mut self) {
+    fn init_view_matrix(&mut self) {
         let m = M4::translate(V3::new(0., 0., -10.));
 
         unsafe {
@@ -240,15 +240,26 @@ impl Scene {
         exit_if_error!();
     }
 
-    fn redraw_my_world(&self) {
+    pub fn redraw_my_world(&self) {
         unsafe {
             gl::ClearColor(1., 1., 1., 1.);
             gl::Clear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
             gl::Enable(DEPTH_TEST);
+            self.draw_icosahedron();
+            gl::Flush();
         }
     }
 
-    pub fn delete_my_world(&mut self) {}
+    pub fn delete_my_world(&mut self) {
+        unsafe {
+            gl::UseProgram(0);
+            gl::DeleteProgram(self.program_id);
+            gl::DeleteBuffers(1, &self.trbuf);
+            gl::DeleteVertexArrays(1, &self.icos_vao);
+            gl::DeleteBuffers(self.icos_vbo.len() as GLsizei, self.icos_vbo.as_ptr());
+        }
+        exit_if_error!();
+    }
 
     fn draw_icosahedron(&self) {
         unsafe {
