@@ -1,5 +1,6 @@
 use std::ops::{Add, AddAssign, Mul, MulAssign, Sub, SubAssign};
 
+#[macro_export]
 macro_rules! vector {
     (
         $(#[$meta:meta])*
@@ -132,6 +133,40 @@ impl M4 {
                 [0., 0., 0., 1.],
             ],
         }
+    }
+
+    pub fn frustum(
+        left: f32,
+        right: f32,
+        bottom: f32,
+        top: f32,
+        near: f32,
+        far: f32,
+    ) -> (Self, Self) {
+        let rl = right - left;
+        let tb = top - bottom;
+        let nf = near - far;
+        let n2 = near + near;
+
+        let m = Self {
+            data: [
+                [n2 / rl, 0., (right + left) / rl, 0.],
+                [0., n2 / tb, (top + bottom) / tb, 0.],
+                [0., 0., (near + far) / nf, n2 * far / nf],
+                [0., 0., -1., 0.],
+            ],
+        };
+
+        let m_inv = Self {
+            data: [
+                [rl / n2, 0., 0., (right + left) / n2],
+                [0., tb / n2, 0., (top + bottom) / n2],
+                [0., 0., 0., -1.],
+                [0., 0., nf / (n2 * far), (near + far) / (n2 * far)],
+            ],
+        };
+
+        (m, m_inv)
     }
 
     pub fn translate(v: V3) -> Self {

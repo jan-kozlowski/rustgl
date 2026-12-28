@@ -1,12 +1,23 @@
-use crate::{
+use gl::{
+    ARRAY_BUFFER, COLOR_BUFFER_BIT, DEPTH_BUFFER_BIT, DEPTH_TEST, DYNAMIC_DRAW,
+    ELEMENT_ARRAY_BUFFER, FALSE, FLOAT, FRAGMENT_SHADER, LINE_STRIP, LINES, POINTS, STATIC_DRAW,
+    TRIANGLE_FAN, TRIANGLE_STRIP, TRUE, UNIFORM_BLOCK_DATA_SIZE, UNIFORM_BUFFER, UNIFORM_OFFSET,
+    UNSIGNED_BYTE, VERTEX_SHADER,
+    types::{GLchar, GLfloat, GLint, GLsizei, GLsizeiptr, GLubyte, GLuint},
+};
+use rustgl::{
+    exit_if_error,
     math::{M4, V3},
     utilities::{compile_shader_files, link_shader_program},
 };
-use gl::{
-    ARRAY_BUFFER, DYNAMIC_DRAW, ELEMENT_ARRAY_BUFFER, FALSE, FLOAT, FRAGMENT_SHADER, STATIC_DRAW,
-    TRUE, UNIFORM_BLOCK_DATA_SIZE, UNIFORM_BUFFER, UNIFORM_OFFSET, UNSIGNED_BYTE, VERTEX_SHADER,
-    types::{GLchar, GLfloat, GLint, GLsizei, GLsizeiptr, GLubyte, GLuint},
-};
+
+#[derive(Default)]
+enum DrawOption {
+    Vertex,
+    Edge,
+    #[default]
+    Face,
+}
 
 #[derive(Default)]
 pub struct Scene {
@@ -17,6 +28,7 @@ pub struct Scene {
     trbofs: [GLint; 3],
     icos_vao: GLuint,
     icos_vbo: [GLuint; 3],
+    opt: DrawOption,
 }
 
 impl Scene {
@@ -36,9 +48,9 @@ impl Scene {
         let alpha = (0.1_f32).asin();
         let near = 5.;
         let far = 15.;
-        let t = near * alpha.tan();
-        let left_right = t * width as f32 / height as f32;
-        let m = M4::frustum();
+        let top = near * alpha.tan();
+        let lr = top * width as f32 / height as f32;
+        let (m, _) = M4::frustum(-lr, lr, -top, top, near, far);
 
         unsafe {
             gl::Viewport(0, 0, width, height);
@@ -174,7 +186,10 @@ impl Scene {
     }
 
     fn load_my_shaders(&mut self) {
-        let filenames = ["src/shaders/app1.vert.glsl", "src/shaders/app1.frag.glsl"];
+        let filenames = [
+            concat!(env!("CARGO_MANIFEST_DIR"), "/src/app1/app1.vert.glsl"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/src/app1/app1.frag.glsl"),
+        ];
         let utb_names: [*const GLchar; 4] = [
             c"TransBlock".as_ptr(),
             c"TransBlock.model".as_ptr(),
@@ -225,7 +240,66 @@ impl Scene {
         exit_if_error!();
     }
 
-    fn redraw_my_world(&self) {}
+    fn redraw_my_world(&self) {
+        unsafe {
+            gl::ClearColor(1., 1., 1., 1.);
+            gl::Clear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT);
+            gl::Enable(DEPTH_TEST);
+        }
+    }
 
     pub fn delete_my_world(&mut self) {}
+
+    fn draw_icosahedron(&self) {
+        unsafe {
+            gl::UseProgram(self.program_id);
+            gl::BindVertexArray(self.icos_vao);
+
+            match self.opt {
+                DrawOption::Vertex => {
+                    gl::PointSize(5.);
+                    gl::DrawArrays(POINTS, 0, 12);
+                }
+                DrawOption::Edge => {
+                    gl::DrawElements(LINE_STRIP, 25, UNSIGNED_BYTE, std::ptr::null());
+                    gl::DrawElements(
+                        LINE_STRIP,
+                        3,
+                        UNSIGNED_BYTE,
+                        (25 * size_of::<GLubyte>()) as *const _,
+                    );
+                    gl::DrawElements(
+                        LINES,
+                        8,
+                        UNSIGNED_BYTE,
+                        (28 * size_of::<GLubyte>()) as *const _,
+                    );
+                }
+                DrawOption::Face => {
+                    gl::DrawElements(
+                        TRIANGLE_FAN,
+                        7,
+                        UNSIGNED_BYTE,
+                        (36 * size_of::<GLubyte>()) as *const _,
+                    );
+                    gl::DrawElements(
+                        TRIANGLE_FAN,
+                        7,
+                        UNSIGNED_BYTE,
+                        (43 * size_of::<GLubyte>()) as *const _,
+                    );
+                    gl::DrawElements(
+                        TRIANGLE_STRIP,
+                        12,
+                        UNSIGNED_BYTE,
+                        (50 * size_of::<GLubyte>()) as *const _,
+                    );
+                }
+            }
+
+            gl::BindVertexArray(0);
+        }
+
+        exit_if_error!();
+    }
 }

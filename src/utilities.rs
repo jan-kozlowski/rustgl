@@ -7,6 +7,7 @@ use gl::{
 use glfw::Window;
 use std::ffi::CStr;
 
+#[macro_export]
 macro_rules! function_name {
     () => {{
         fn f() {}
@@ -18,15 +19,17 @@ macro_rules! function_name {
     }};
 }
 
+#[macro_export]
 macro_rules! exit_on_error {
     () => {
-        panic!("Error: {}", function_name!())
+        panic!("Error: {}", $crate::function_name!())
     };
     ($($arg:tt)+) => {
         panic!("Error: {}", format_args!($($arg)+))
     };
 }
 
+#[macro_export]
 macro_rules! exit_if_error {
     () => {
         let error = unsafe { gl::GetError() };
@@ -35,7 +38,7 @@ macro_rules! exit_if_error {
                 "Error {} ({}): {}",
                 error,
                 $crate::utilities::get_gl_error_string(error),
-                function_name!()
+                $crate::function_name!()
             );
         }
     };

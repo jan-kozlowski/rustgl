@@ -1,12 +1,10 @@
-use crate::{scene::Scene, utilities::get_gl_proc_addresses};
+use crate::scene::Scene;
+use rustgl::{exit_on_error, utilities::get_gl_proc_addresses};
 use glfw::{
     Action, Context, Error, Glfw, GlfwReceiver, Key, Modifiers, MouseButton, PWindow, Scancode,
     WindowEvent,
 };
 
-#[macro_use]
-mod utilities;
-mod math;
 mod scene;
 
 struct App {
