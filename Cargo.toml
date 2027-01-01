@@ -10,9 +10,9 @@ path = "src/lib.rs"
 name = "app1"
 path = "src/app1/main.rs"
 
-# [[bin]]
-# name = "app1a"
-# path = "src/app1a/main.rs"
+[[bin]]
+name = "app1a"
+path = "src/app1a/main.rs"
 
 [dependencies]
 gl = "0.14.0"

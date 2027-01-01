@@ -89,7 +89,7 @@ pub trait Vector: Copy + Mul<f32, Output = Self> + Sub<Output = Self> {
     }
 
     fn direction(&self, rhs: &Self) -> Self {
-        let d = *self - *rhs;
+        let d = *rhs - *self;
         d.normalize()
     }
 }
@@ -110,6 +110,47 @@ vector! {
         pub x: f32,
         pub y: f32,
         pub z: f32,
+    }
+}
+
+vector! {
+    #[repr(C)]
+    #[derive(Default, Clone, Copy)]
+    pub struct V4 {
+        pub x: f32,
+        pub y: f32,
+        pub z: f32,
+        pub w: f32
+    }
+}
+
+impl V3 {
+    pub fn cross(&self, rhs: &Self) -> Self {
+        Self {
+            x: self.y * rhs.z - self.z * rhs.y,
+            y: self.z * rhs.x - self.x * rhs.z,
+            z: self.x * rhs.y - self.y * rhs.x,
+        }
+    }
+
+    pub fn comp_rotation(
+        (v2, angle_radians2): (Self, f64),
+        (v1, angle_radians1): (Self, f64),
+    ) -> (V3, f64) {
+        let (v1, v2) = (v1.normalize(), v2.normalize());
+        let (s1, c1) = sin_cos(angle_radians1 * 0.5);
+        let (s2, c2) = sin_cos(angle_radians2 * 0.5);
+        let (s1c2, s2c1, s2s1) = (s1 * c2, s2 * c1, s2 * s1);
+        let v2v1 = v2.dot(&v1);
+        let v2xv1 = v2.cross(&v1);
+        let c = c2 * c1 - v2v1 * s2s1;
+        let v = v2 * s2c1 + v1 * s1c2 + v2xv1 * s2s1;
+        let s = v.length();
+        if s > 0. {
+            (v * (1. / s), 2. * s.atan2(c) as f64)
+        } else {
+            (V3::new(1., 0., 0.), 0.)
+        }
     }
 }
 
@@ -180,6 +221,14 @@ impl M4 {
         }
     }
 
+    pub fn inv_translate(v: V3) -> Self {
+        Self::translate(v * -1.)
+    }
+
+    pub fn inv_translate_m(&mut self, v: V3) {
+        *self = Self::inv_translate(v) * *self;
+    }
+
     pub fn scale(v: V3) -> Self {
         Self {
             data: [
@@ -191,9 +240,23 @@ impl M4 {
         }
     }
 
-    pub fn rotate_x(angle_radians: f32) -> Self {
-        let s = angle_radians.sin();
-        let c = angle_radians.cos();
+    pub fn rotate(v: V3, angle_radians: f64) -> Self {
+        let v = v.normalize();
+        let (s, c) = sin_cos(angle_radians);
+        let c1 = 1. - c;
+        let (x, y, z) = (v.x, v.y, v.z);
+        Self {
+            data: [
+                [x * x * c1 + c, x * y * c1 - z * s, x * z * c1 + y * s, 0.],
+                [x * y * c1 + z * s, y * y * c1 + c, y * z * c1 - x * s, 0.],
+                [x * z * c1 - y * s, y * z * c1 + x * s, z * z * c1 + c, 0.],
+                [0., 0., 0., 1.],
+            ],
+        }
+    }
+
+    pub fn rotate_x(angle_radians: f64) -> Self {
+        let (s, c) = sin_cos(angle_radians);
         Self {
             data: [
                 [1., 0., 0., 0.],
@@ -204,9 +267,8 @@ impl M4 {
         }
     }
 
-    pub fn rotate_y(angle_radians: f32) -> Self {
-        let s = angle_radians.sin();
-        let c = angle_radians.cos();
+    pub fn rotate_y(angle_radians: f64) -> Self {
+        let (s, c) = sin_cos(angle_radians);
         Self {
             data: [
                 [c, 0., s, 0.],
@@ -217,9 +279,8 @@ impl M4 {
         }
     }
 
-    pub fn rotate_z(angle_radians: f32) -> Self {
-        let s = angle_radians.sin();
-        let c = angle_radians.cos();
+    pub fn rotate_z(angle_radians: f64) -> Self {
+        let (s, c) = sin_cos(angle_radians);
         Self {
             data: [
                 [c, -s, 0., 0.],
@@ -256,4 +317,8 @@ impl Mul for M4 {
         self *= rhs;
         self
     }
+}
+
+fn sin_cos(angle_radians: f64) -> (f32, f32) {
+    (angle_radians.sin() as f32, angle_radians.cos() as f32)
 }
