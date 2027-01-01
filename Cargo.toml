@@ -14,6 +14,18 @@ path = "src/app1/main.rs"
 name = "app1a"
 path = "src/app1a/main.rs"
 
+[[bin]]
+name = "app1b"
+path = "src/app1b/main.rs"
+
 [dependencies]
 gl = "0.14.0"
 glfw = { version = "0.63.0", features = ["dynamic-link"] }
+
+[lints.clippy]
+pedantic = { priority = -1, level = "warn" }
+cargo = { priority = -1, level = "warn" }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+multiple_crate_versions = "allow"
