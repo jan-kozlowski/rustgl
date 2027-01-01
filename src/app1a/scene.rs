@@ -1,3 +1,5 @@
+use std::f64;
+
 use gl::{
     ARRAY_BUFFER, COLOR_BUFFER_BIT, DEPTH_BUFFER_BIT, DEPTH_TEST, DYNAMIC_DRAW,
     ELEMENT_ARRAY_BUFFER, FALSE, FLOAT, FRAGMENT_SHADER, LINE_STRIP, LINES, POINTS, STATIC_DRAW,
@@ -8,6 +10,7 @@ use gl::{
 use rustgl::{
     exit_if_error,
     math::{M4, V3, V4, Vector},
+    timer::Timer,
     utilities::{compile_shader_files, link_shader_program},
 };
 
@@ -40,6 +43,9 @@ pub struct Scene {
     viewer_rvec: V3,
     viewer_rangle: f64,
     viewer_pos: V4,
+    model_rot_axis: V3,
+    model_rot_angle: f64,
+    pub timer: Timer,
 }
 
 impl Scene {
@@ -48,11 +54,14 @@ impl Scene {
             viewer_rvec: V3::new(1., 0., 0.),
             viewer_rangle: 0.,
             viewer_pos: V4::new(0., 0., 10., 1.),
+            model_rot_axis: V3::new(0., 1., 0.),
+            model_rot_angle: 0.,
+            timer: Timer::init(),
             ..Default::default()
         };
 
         scene.load_my_shaders();
-        scene.init_model_matrix();
+        scene.setup_model_matrix(scene.model_rot_axis, scene.model_rot_angle);
         scene.init_view_matrix();
         scene.construct_icosahedron_vao();
         scene.resize_my_world(width, height);
@@ -188,9 +197,8 @@ impl Scene {
         exit_if_error!();
     }
 
-    fn init_model_matrix(&mut self) {
-        let m = M4::identity();
-
+    fn setup_model_matrix(&mut self, axis: V3, angle_radians: f64) {
+        let m = M4::rotate(axis, angle_radians);
         unsafe {
             gl::BindBuffer(UNIFORM_BUFFER, self.trbuf);
             gl::BufferSubData(
@@ -382,5 +390,15 @@ impl Scene {
         }
 
         exit_if_error!();
+    }
+
+    pub fn move_on(&mut self) -> bool {
+        const ANGULAR_VELOCITY: f64 = f64::consts::FRAC_PI_4;
+        self.model_rot_angle += ANGULAR_VELOCITY * self.timer.toc_tic();
+        if self.model_rot_angle >= f64::consts::PI {
+            self.model_rot_angle -= 2. * f64::consts::PI;
+        }
+        self.setup_model_matrix(self.model_rot_axis, self.model_rot_angle);
+        return true;
     }
 }

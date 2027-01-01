@@ -14,6 +14,7 @@ struct App {
     window: PWindow,
     events: GlfwReceiver<(f64, WindowEvent)>,
     turning: bool,
+    animate: bool,
     last_xi: f64,
     last_eta: f64,
 }
@@ -51,6 +52,7 @@ impl App {
             window,
             events,
             turning: false,
+            animate: false,
             last_xi: 0.,
             last_eta: 0.,
         };
@@ -80,6 +82,10 @@ impl App {
                 self.handle_event(event);
             }
 
+            if self.animate {
+                self.idle();
+            }
+
             if self.redraw {
                 self.redraw();
             }
@@ -98,8 +104,14 @@ impl App {
     }
 
     fn keyboard(&mut self, key: Key, _scancode: Scancode, action: Action, _mods: Modifiers) {
-        if matches!(action, Action::Press | Action::Release) && key == Key::Escape {
-            self.window.set_should_close(true);
+        if matches!(action, Action::Release) {
+            if key == Key::Escape {
+                self.window.set_should_close(true);
+            }
+
+            if key == Key::Space {
+                self.toggle_animation()
+            }
         }
     }
 
@@ -151,6 +163,19 @@ impl App {
 
     fn cleanup(&mut self) {
         self.scene.delete_my_world();
+    }
+
+    fn toggle_animation(&mut self) {
+        self.animate = !self.animate;
+        if self.animate {
+            self.scene.timer.tic();
+        }
+    }
+
+    fn idle(&mut self) {
+        if self.scene.move_on() {
+            self.redraw = true;
+        }
     }
 }
 
