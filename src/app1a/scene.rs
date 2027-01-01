@@ -399,6 +399,6 @@ impl Scene {
             self.model_rot_angle -= 2. * f64::consts::PI;
         }
         self.setup_model_matrix(self.model_rot_axis, self.model_rot_angle);
-        return true;
+        true
     }
 }
