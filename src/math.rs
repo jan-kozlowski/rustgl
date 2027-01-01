@@ -231,7 +231,7 @@ impl M4 {
     }
 
     pub fn transpose(&self) -> Self {
-        let mut m = self.clone();
+        let mut m = *self;
         for row in 0..4 {
             for col in 0..4 {
                 m.data[row][col] = self.data[col][row];

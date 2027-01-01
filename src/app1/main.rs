@@ -15,7 +15,7 @@ struct App {
     events: GlfwReceiver<(f64, WindowEvent)>,
 }
 
-fn my_glfw_error_handler(error: Error, description: String) {
+fn my_glfw_error_handler(_error: Error, description: String) {
     exit_on_error!("{description}");
 }
 
@@ -91,14 +91,9 @@ impl App {
         self.window.swap_buffers();
     }
 
-    fn keyboard(&mut self, key: Key, scancode: Scancode, action: Action, mods: Modifiers) {
-        if matches!(action, Action::Press | Action::Release) {
-            match key {
-                Key::Escape => {
-                    self.window.set_should_close(true);
-                }
-                _ => {}
-            }
+    fn keyboard(&mut self, key: Key, _scancode: Scancode, action: Action, _mods: Modifiers) {
+        if matches!(action, Action::Press | Action::Release) && key == Key::Escape {
+            self.window.set_should_close(true);
         }
     }
 
@@ -125,9 +120,9 @@ impl App {
         oldopt != self.scene.opt
     }
 
-    fn mouse(&mut self, button: MouseButton, action: Action, mods: Modifiers) {}
+    fn mouse(&mut self, _button: MouseButton, _action: Action, _mods: Modifiers) {}
 
-    fn motion(&mut self, x: f64, y: f64) {}
+    fn motion(&mut self, _x: f64, _y: f64) {}
 
     fn cleanup(&mut self) {
         self.scene.delete_my_world();
